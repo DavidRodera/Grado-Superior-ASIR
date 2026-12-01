@@ -95,11 +95,14 @@ Un sistema de detección de intrusiones (**IDS**) analiza el tráfico de red en 
 
 En primer lugar, crearemos una red virtual aislada en VirtualBox para comunicar ambas máquinas virtuales dentro del mismo segmento de red sin interferir con la red física del anfitrión. Para ello, accederemos en el administrador de VirtualBox a **Archivo → Herramientas → Red** (`Ctrl + H`), seleccionaremos la pestaña **Redes NAT** y crearemos una nueva red con el prefijo `192.168.100.0/24` y el servidor DHCP habilitado.
 
-\imagen[width=0.85\textwidth]{fotos/p2_red_nat_vbox.png}
+\imagen[width=0.6\textwidth]{fotos/img6}
 
 ### 1.2. Asignación del adaptador de red en ambas máquinas virtuales
 
-A continuación, configuraremos el **Adaptador 1** tanto en la máquina víctima (Ubuntu 20) como en la máquina atacante (Ubuntu 24) en modo **Red NAT**, vinculándolo a la red `NatNetwork` recién creada. Tras arrancar ambos sistemas, comprobaremos el direccionamiento IP asignado por DHCP mediante `ip addr`:
+A continuación, configuraremos el **Adaptador 1** tanto en la máquina víctima (Ubuntu 20) como en la máquina atacante (Ubuntu 24) en modo **Red NAT**, vinculándolo a la red `NatNetwork` recién creada. Tras arrancar ambos sistemas, comprobaremos el direccionamiento IP asignado por DHCP mediante `ip -br a`:
+
+\imagen[width=0.65\textwidth]{fotos/img5}
 
 ```terminal
-ip addr
+ip -br a
+```
