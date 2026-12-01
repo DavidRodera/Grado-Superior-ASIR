@@ -63,8 +63,24 @@ cat pwdavidjose.txt
 Para realizar el ataque del diccionario, descargaremos el listado de contraseñas filtradas rockyou.txt.gz desde el repositorio indicado y lo descomprimiremos:
 
 ```terminal
-curl -L https://
+curl -L curl -L https://raw.githubusercontent.com/praetorian-inc/Hob0Rules/master/wordlists/rockyou.txt.gz -o rockyou.txt.gz
 gunzip rockyou.txt.gz
 ```
 
-\imagen[width=1\textwidth]{fotos/img3.png}
+\imagen[width=0.85\textwidth]{fotos/img3.png}
+
+###  2.2. Descifrado del hash
+
+Una vez hecho, ejecutaremos john-the-ripper indicando explícitamente el formato criptográfico mediante --format=snefru-128 y la ruta del diccionario con --wordlist=rockyou.txt:
+
+```terminal
+john-the-ripper --format=snefru-128 --wordlist=rockyou.txt pwdavidjose.txt
+```
+
+Finalmente, consultaremos la contraseña recuperada y almacenada en la caché local (.pot) mediante el parámetro --show:
+
+```terminal
+john-the-ripper --format=snefru-128 --show pwdavidjose.txt
+```
+
+\imagen[width=1\textwidth]{fotos/img4.png}
