@@ -128,10 +128,45 @@ Y verificaremos que está en ejecución:
 
 ### 2.3. Redirigir alertas a rsyslog
 
+Redigiremos las alertas escribiendo `local6.* /var/log/snort_alerts.log` en el fichero `/etc/snort/snort.conf`.
+
 ```terminal
 sudo nano /etc/snort/snort.conf
 ```
 
-Buscaremos la línea # output alert_syslog: LOG_AUTH LOG_ALERT y quitaremos el #:
+```bash
+local6.* /var/log/snort_alerts.log
+```
+
+\newpage
+
+### 2.4. Añadir la regla ICMP y reiniciar
+
+Abriremos el fichero de reglas locales y añadiremos la regla:
+
+```terminal
+sudo nano /etc/snort/rules/local.rules
+```
 
 \imagen[width=1\textwidth]{fotos/img9}
+
+```terminal
+sudo systemctl restart snort
+sudo systemctl restart rsyslog
+```
+
+## Parte 3: Pruebas de detección
+
+Desde la MV Atacante (Ubuntu 24), lanzaremos primero el ping hacia la IP de Ubuntu 20:
+
+```terminal
+ping 192.168.100.6
+```
+
+Y en la MV Víctima (Ubuntu 20), dejaremos el log escuchando en vivo:
+
+```terminal
+tail -f /var/log/snort_alerts.log
+```
+
+\imagen[width=1\textwidth]{fotos/img10}
