@@ -63,7 +63,7 @@ cat pwdavidjose.txt
 Para realizar el ataque del diccionario, descargaremos el listado de contraseñas filtradas rockyou.txt.gz desde el repositorio indicado y lo descomprimiremos:
 
 ```terminal
-curl -L curl -L https://raw.githubusercontent.com/praetorian-inc/Hob0Rules/master/wordlists/rockyou.txt.gz -o rockyou.txt.gz
+curl -L https://raw.githubusercontent.com/praetorian-inc/Hob0Rules/master/wordlists/rockyou.txt.gz -o rockyou.txt.gz
 gunzip rockyou.txt.gz
 ```
 
@@ -99,7 +99,7 @@ En primer lugar, crearemos una red virtual aislada en VirtualBox para comunicar 
 
 ### 1.2. Asignación del adaptador de red en ambas máquinas virtuales
 
-A continuación, configuraremos el **Adaptador 1** tanto en la máquina víctima (Ubuntu 20) como en la máquina atacante (Ubuntu 24) en modo **Red NAT**, vinculándolo a la red `NatNetwork` recién creada. Tras arrancar ambos sistemas, comprobaremos el direccionamiento IP asignado por DHCP mediante `ip -br a`:
+A continuación, configuraremos el **Adaptador 1** tanto en la máquina víctima (Ubuntu 20) como en la máquina atacante (Ubuntu 24) en modo **Red NAT**, vinculándolo a la red `NatNetworkDavidJose` recién creada. Tras arrancar ambos sistemas, comprobaremos el direccionamiento IP asignado por DHCP mediante `ip -br a`:
 
 \imagen[width=0.65\textwidth]{fotos/img5}
 
