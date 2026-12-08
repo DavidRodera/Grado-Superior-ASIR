@@ -150,6 +150,8 @@ sudo nano /etc/snort/rules/local.rules
 
 \imagen[width=1\textwidth]{fotos/img9}
 
+Posteriormente, reiniciaremos el servicio de `snort`:
+
 ```terminal
 sudo systemctl restart snort
 sudo systemctl restart rsyslog
