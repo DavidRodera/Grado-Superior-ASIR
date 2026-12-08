@@ -67,7 +67,7 @@ curl -L https://raw.githubusercontent.com/praetorian-inc/Hob0Rules/master/wordli
 gunzip rockyou.txt.gz
 ```
 
-\imagen[width=0.85\textwidth]{fotos/img3.png}
+\imagen[width=0.85\textwidth]{fotos/img2.png}
 
 ###  2.2. Descifrado del hash
 
@@ -83,7 +83,7 @@ Finalmente, consultaremos la contraseña recuperada y almacenada en la caché lo
 john-the-ripper --format=snefru-128 --show pwdavidjose.txt
 ```
 
-\imagen[width=1\textwidth]{fotos/img4.png}
+\imagen[width=1\textwidth]{fotos/img3.png}
 
 # Práctica 2: Detección de intrusos mediante un sistema IDS con Snort
 
@@ -95,14 +95,29 @@ Un sistema de detección de intrusiones (**IDS**) analiza el tráfico de red en 
 
 En primer lugar, crearemos una red virtual aislada en VirtualBox para comunicar ambas máquinas virtuales dentro del mismo segmento de red sin interferir con la red física del anfitrión. Para ello, accederemos en el administrador de VirtualBox a **Archivo → Herramientas → Red** (`Ctrl + H`), seleccionaremos la pestaña **Redes NAT** y crearemos una nueva red con el prefijo `192.168.100.0/24` y el servidor DHCP habilitado.
 
-\imagen[width=0.6\textwidth]{fotos/img6}
+\imagen[width=0.6\textwidth]{fotos/img4}
 
 ### 1.2. Asignación del adaptador de red en ambas máquinas virtuales
 
 A continuación, configuraremos el **Adaptador 1** tanto en la máquina víctima (Ubuntu 20) como en la máquina atacante (Ubuntu 24) en modo **Red NAT**, vinculándolo a la red `NatNetworkDavidJose` recién creada. Tras arrancar ambos sistemas, comprobaremos el direccionamiento IP asignado por DHCP mediante `ip -br a`:
 
-\imagen[width=0.65\textwidth]{fotos/img5}
+\imagen[width=0.75\textwidth]{fotos/img6}
 
 ```terminal
 ip -br a
 ```
+
+## Parte 2: Instalación y configuración del IDS Snort
+
+### 2.1. Instalación del paquete `snort` en la máquina víctima
+
+En la máquina víctima (Ubuntu 20), actualizaremos los repositorios e instalaremos el paquete `snort`:
+
+```terminal
+sudo apt update
+sudo apt install snort -y
+```
+
+\imagen[width=1\textwidth]{fotos/img7}
+
+\imagen[width=1\textwidth]{fotos/img8}
