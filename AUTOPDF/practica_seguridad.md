@@ -118,6 +118,20 @@ sudo apt update
 sudo apt install snort -y
 ```
 
+### 2.2. Verificar que Snort está corriendo
+
+Y verificaremos que está en ejecución:
+
 \imagen[width=1\textwidth]{fotos/img7}
 
 \imagen[width=1\textwidth]{fotos/img8}
+
+### 2.3. Redirigir alertas a rsyslog
+
+```terminal
+sudo nano /etc/snort/snort.conf
+```
+
+Buscaremos la línea # output alert_syslog: LOG_AUTH LOG_ALERT y quitaremos el #:
+
+\imagen[width=1\textwidth]{fotos/img9}
