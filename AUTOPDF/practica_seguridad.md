@@ -179,6 +179,8 @@ tail -f /var/log/snort_alerts.log
 
 \imagen[width=1\textwidth]{fotos/img10}
 
+\newpage
+
 # Práctica 3: Instalación y configuración de OpenSSH
 
 El servicio **OpenSSH** nos permite administrar equipos de forma remota mediante un canal cifrado. En esta última práctica desplegaremos un servidor SSH en Ubuntu, aplicaremos medidas de bastionado sobre su configuración (cambio de puerto por defecto, bloqueo de `root` y restricción por usuario e IP) y filtraremos el acceso mediante el cortafuegos **UFW**, validando tanto las conexiones autorizadas como los intentos bloqueados desde una máquina cliente.
