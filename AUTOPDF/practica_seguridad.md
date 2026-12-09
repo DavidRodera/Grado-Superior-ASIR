@@ -189,14 +189,14 @@ El servicio **OpenSSH** nos permite administrar equipos de forma remota mediante
 
 ### 1.1. Creación de cuentas de usuario locales
 
-En la máquina que actuará como servidor SSH (Ubuntu), crearemos las cuentas de usuario locales a las que otorgaremos permiso de acceso (`david`, `jose`, `cristobal`, `colon`) junto con un usuario adicional no autorizado (`prueba incorrecta`) para verificar las restricciones de acceso:
+En la máquina que actuará como servidor SSH (Ubuntu), crearemos las cuentas de usuario locales a las que otorgaremos permiso de acceso (`david`, `jose`, `cristobal`, `colon`) junto con un usuario adicional no autorizado (`pruebaerronea`) para verificar las restricciones de acceso:
 
 ```terminal
 sudo adduser david
 sudo adduser jose
 sudo adduser cristobal
 sudo adduser colon
-sudo adduser prueba incorrecta
+sudo adduser pruebaerronea
 ```
 
 ### 1.2. Instalación del servicio openssh-server
@@ -256,4 +256,49 @@ Al configurar un cortafuegos con política por defecto de denegación entrante (
 
 \newpage
 
+## Parte 3: Pruebas de conexión y auditoría de registros
 
+### 3.1. Pruebas de acceso autorizado desde la máquina cliente
+
+Desde la máquina cliente, estableceremos conexión hacia el servidor SSH especificando el puerto personalizado `-p 25505` con los usuarios incluidos en la directiva `AllowUsers` (`cristobal`, `colon`, `jose` y `david`):
+
+```terminal
+ssh -p 25505 cristobal@192.168.100.3
+ssh -p 25505 colon@192.168.100.3
+ssh -p 25505 jose@192.168.100.3
+ssh -p 25505 david@192.168.100.3
+```
+
+En la primera conexión aceptaremos la huella digital (fingerprint ED25519) del servidor, comprobando que los cuatro usuarios acceden correctamente a su sesión remota en davidjosevictima.
+
+\imagen[width=0.85\textwidth]{fotos/img16.png}
+\imagen[width=0.85\textwidth]{fotos/img17.png}
+
+\imagen[width=0.85\textwidth]{fotos/img18.png}
+\imagen[width=0.85\textwidth]{fotos/img19.png}
+
+### 3.2. Pruebas de denegación (usuario no permitido e IP no autorizada)
+
+A continuación, comprobaremos que las restricciones configuradas en AllowUsers bloquean el acceso a usuarios no autorizados y a direcciones IPs no autorizadas.
+
+```terminal
+ssh -p 25505 pruebaerronea@192.168.100.3
+ssh -p 25505 colon@192.168.100.3
+```
+
+\imagen[width=0.85\textwidth]{fotos/img20.png}
+\imagen[width=0.85\textwidth]{fotos/img21.png}
+
+### 3.3. Validación del servicio y auditoría en /var/log/auth.log
+
+Finalmente, desde la máquina servidor (davidjosevictima) verificaremos el estado activo del demonio ssh y consultaremos las últimas entradas del registro de autenticación /var/log/auth.log:
+
+```terminal
+sudo service ssh status
+sudo grep "sshd" /var/log/auth.log | tail -n 20
+```
+
+En el registro confirmaremos tanto el inicio de sesión exitoso como los bloqueos aplicados por la política de seguridad.
+
+\imagen[width=0.85\textwidth]{fotos/img22.png}
+\imagen[width=0.85\textwidth]{fotos/img23.png}
