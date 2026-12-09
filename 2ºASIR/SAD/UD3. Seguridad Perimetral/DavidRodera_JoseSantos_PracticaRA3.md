@@ -271,11 +271,11 @@ ssh -p 25505 david@192.168.100.3
 
 En la primera conexión aceptaremos la huella digital (fingerprint ED25519) del servidor, comprobando que los cuatro usuarios acceden correctamente a su sesión remota en davidjosevictima.
 
-\imagen[width=0.85\textwidth]{fotos/img16.png}
-\imagen[width=0.85\textwidth]{fotos/img17.png}
+\imagen[width=0.72\textwidth]{fotos/img16.png}
+\imagen[width=0.72\textwidth]{fotos/img17.png}
 
-\imagen[width=0.85\textwidth]{fotos/img18.png}
-\imagen[width=0.85\textwidth]{fotos/img19.png}
+\imagen[width=0.72\textwidth]{fotos/img18.png}
+\imagen[width=0.72\textwidth]{fotos/img19.png}
 
 ### 3.2. Pruebas de denegación (usuario no permitido e IP no autorizada)
 
