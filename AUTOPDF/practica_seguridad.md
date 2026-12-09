@@ -128,10 +128,20 @@ Y verificaremos que está en ejecución:
 
 ### 2.3. Redirigir alertas a rsyslog
 
-Redigiremos las alertas escribiendo `local6.* /var/log/snort_alerts.log` en el fichero `/etc/snort/snort.conf`.
+Para redirigir las alertas hacia un archivo de registro independiente, editaremos en primer lugar `/etc/snort/snort.conf` y habilitaremos la salida a `syslog` con la facilidad `LOG_LOCAL6`:
 
 ```terminal
 sudo nano /etc/snort/snort.conf
+```
+
+```bash
+output alert_syslog: LOG_LOCAL6 LOG_ALERT
+```
+
+A continuación, crearemos el fichero /etc/rsyslog.d/snort.conf para indicar a rsyslog que guarde los eventos de local6 en /var/log/snort_alerts.log.
+
+```terminal
+sudo nano /etc/rsyslog.d/snort.conf
 ```
 
 ```bash
@@ -172,3 +182,7 @@ tail -f /var/log/snort_alerts.log
 ```
 
 \imagen[width=1\textwidth]{fotos/img10}
+
+# Practica 3: Instalación y configuración de OpenSSH
+
+
