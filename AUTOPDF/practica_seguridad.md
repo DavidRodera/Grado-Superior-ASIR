@@ -248,6 +248,12 @@ sudo service ssh start
 
 \imagen[width=1\textwidth]{fotos/img14.png}
 
+\imagen[width=0.85\textwidth]{fotos/img15.png}
+
 ::: note
 Al configurar un cortafuegos con política por defecto de denegación entrante (*deny incoming*), siempre deberemos añadir primero la regla de excepción (`sudo ufw allow 25505/tcp`) antes de ejecutar `sudo ufw enable`. De esta forma, garantizaremos que el puerto personalizado `25505/tcp` quede explícitamente abierto en el momento en que el filtro se active, evitando bloquear nuestras propias conexiones remotas de administración.
 :::
+
+\newpage
+
+
