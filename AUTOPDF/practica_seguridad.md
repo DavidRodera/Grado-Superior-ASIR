@@ -140,10 +140,6 @@ output alert_syslog: LOG_LOCAL6 LOG_ALERT
 
 A continuación, crearemos el fichero /etc/rsyslog.d/snort.conf para indicar a rsyslog que guarde los eventos de local6 en /var/log/snort_alerts.log.
 
-```terminal
-sudo nano /etc/rsyslog.d/snort.conf
-```
-
 ```bash
 local6.* /var/log/snort_alerts.log
 ```
@@ -183,6 +179,47 @@ tail -f /var/log/snort_alerts.log
 
 \imagen[width=1\textwidth]{fotos/img10}
 
-# Practica 3: Instalación y configuración de OpenSSH
+# Práctica 3: Instalación y configuración de OpenSSH
+
+El servicio **OpenSSH** nos permite administrar equipos de forma remota mediante un canal cifrado. En esta última práctica desplegaremos un servidor SSH en Ubuntu, aplicaremos medidas de bastionado sobre su configuración (cambio de puerto por defecto, bloqueo de `root` y restricción por usuario e IP) y filtraremos el acceso mediante el cortafuegos **UFW**, validando tanto las conexiones autorizadas como los intentos bloqueados desde una máquina cliente.
+
+## Parte 1: Preparación de usuarios e instalación del servidor OpenSSH
+
+### 1.1. Creación de cuentas de usuario locales
+
+En la máquina que actuará como servidor SSH (Ubuntu), crearemos las cuentas de usuario locales a las que otorgaremos permiso de acceso (`david`, `jose`, `cristobal`, `colon`) junto con un usuario adicional no autorizado (`prueba incorrecta`) para verificar las restricciones de acceso:
+
+```terminal
+sudo adduser david
+sudo adduser jose
+sudo adduser cristobal
+sudo adduser colon
+sudo adduser prueba incorrecta
+```
+
+### 1.2. Instalación del servicio openssh-server
+
+Seguidamente, actualizaremos los repositorios del sistema, instalaremos el paquete openssh-server y detendremos temporalmente el demonio para modificar su configuración de forma segura:
+
+```terminal
+sudo apt update
+sudo apt install openssh-server -y
+```
+
+\imagen[width=1\textwidth]{fotos/img11}
+
+\imagen[width=0.85\textwidth]{fotos/img12}
+
+## Parte 2: Bastionado del servidor SSH y configuración del cortafuegos
+
+### 2.1. Configuración de parámetros de seguridad en /etc/ssh/sshd_config
+
+Editaremos el fichero principal de configuración del servidor SSH para endurecer las condiciones de acceso:
+
+```terminal
+sudo nano /etc/ssh/sshd_config
+```
+
+Añadiremos y modificaremos las siguientes directivas de seguridad, indicando la dirección IP de nuestra máquina cliente en AllowUsers (sustituyendo <IP_CLIENTE> por la IP asignada al cliente):
 
 
