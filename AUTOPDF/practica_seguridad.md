@@ -206,11 +206,10 @@ Seguidamente, actualizaremos los repositorios del sistema, instalaremos el paque
 ```terminal
 sudo apt update
 sudo apt install openssh-server -y
+sudo service ssh stop
 ```
 
-\imagen[width=1\textwidth]{fotos/img11}
-
-\imagen[width=0.85\textwidth]{fotos/img12}
+\imagen[width=0.85\textwidth]{fotos/img11.png}
 
 ## Parte 2: Bastionado del servidor SSH y configuración del cortafuegos
 
@@ -224,4 +223,31 @@ sudo nano /etc/ssh/sshd_config
 
 Añadiremos y modificaremos las siguientes directivas de seguridad, indicando la dirección IP de nuestra máquina cliente en AllowUsers (sustituyendo <IP_CLIENTE> por la IP asignada al cliente):
 
+\imagen[width=0.85\textwidth]{fotos/img13.png}
 
+| Directiva | Valor configurado | Función de seguridad |
+| :--- | :--- | :--- |
+| `Port` | `25505` | Desplaza el servicio fuera del puerto estándar `22` frente a escaneos automatizados. |
+| `PermitRootLogin` | `no` | Impide el inicio de sesión directo como superusuario `root`. |
+| `LoginGraceTime` | `120` | Limita a 120 segundos el tiempo disponible para completar la autenticación. |
+| `MaxAuthTries` | `3` | Cierra la conexión tras 3 intentos fallidos de contraseña. |
+| `MaxSessions` | `2` | Restringe a 2 el número máximo de sesiones multiplexadas por conexión. |
+| `AllowUsers` | Usuarios + IP cliente | Aplica una lista blanca que autoriza únicamente a los usuarios indicados desde la IP del cliente. |
+
+### 2.2. Configuración del cortafuegos UFW e inicio del servicio
+
+Antes de volver a arrancar el servicio SSH, instalaremos gufw, habilitaremos el puerto 25505/tcp en el cortafuegos UFW, activaremos el filtrado y pondremos en marcha ssh:
+
+```terminal
+sudo apt install gufw -y
+sudo ufw allow 25505/tcp
+sudo ufw enable
+sudo ufw status
+sudo service ssh start
+```
+
+\imagen[width=1\textwidth]{fotos/img14.png}
+
+::: note
+Al configurar un cortafuegos con política por defecto de denegación entrante (*deny incoming*), siempre deberemos añadir primero la regla de excepción (`sudo ufw allow 25505/tcp`) antes de ejecutar `sudo ufw enable`. De esta forma, garantizaremos que el puerto personalizado `25505/tcp` quede explícitamente abierto en el momento en que el filtro se active, evitando bloquear nuestras propias conexiones remotas de administración.
+:::
