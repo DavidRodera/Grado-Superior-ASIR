@@ -1,0 +1,288 @@
+-- ============================================================================
+-- PLANTILLA BASE DE PROCEDIMIENTO CON CURSOR (MARIADB / MYSQL)
+-- ============================================================================
+
+-- Borra el procedimiento si ya existe para evitar errores al reejecutar
+DROP PROCEDURE IF EXISTS nombre_procedimiento;
+
+-- Cambia el delimitador temporalmente para que los ';' internos no corten el bloque
+DELIMITER //
+
+-- Crea el procedimiento
+CREATE PROCEDURE nombre_procedimiento()
+BEGIN
+    -- 1. Declarar variables locales (las del FETCH + las de cálculo + bandera fin)
+    DECLARE v_col1 TIPO_DATO;
+    DECLARE v_resultado TIPO_DATO DEFAULT 0;
+    DECLARE fin INT DEFAULT 0;
+
+    -- 2. Declarar el cursor (consulta SELECT que se va a recorrer fila por fila)
+    DECLARE cur CURSOR FOR
+        SELECT col1 FROM tabla;
+
+    -- 3. Declarar el handler (siempre DESPUÉS de variables y cursor)
+    DECLARE CONTINUE HANDLER FOR NOT FOUND SET fin = 1;
+
+    -- 4. Crear (y limpiar por si acaso) la tabla temporal para guardar resultados
+    DROP TEMPORARY TABLE IF EXISTS nombre_tabla_temporal;
+    CREATE TEMPORARY TABLE nombre_tabla_temporal (
+        col1 TIPO_DATO,
+        col2 TIPO_DATO
+    );
+
+    -- 5. Abrir el cursor
+    OPEN cur;
+
+    -- 6. Bucle para recorrer fila por fila
+    bucle: LOOP
+        FETCH cur INTO v_col1;
+
+        IF fin = 1 THEN
+            LEAVE bucle;
+        END IF;
+
+        -- Lógica por cada fila (consultas SELECT ... INTO, IF, cálculos...)
+
+        -- Guardar la fila procesada en la tabla temporal
+        INSERT INTO nombre_tabla_temporal (col1, col2)
+        VALUES (v_col1, v_resultado);
+
+    END LOOP;
+
+    -- 7. Cerrar el cursor para liberar recursos
+    CLOSE cur;
+
+    -- 8. Mostrar resultados finales ya fuera del bucle
+    SELECT * FROM nombre_tabla_temporal;
+END //
+
+-- Restaura el delimitador original
+DELIMITER ;
+
+
+-- ============================================================================
+-- EJERCICIO 1: Informe de conexiones exitosas y fallidas por usuario
+-- (Patrón: Recorrido completo + dos COUNT(*) por fila + volcado en tabla temporal)
+-- ============================================================================
+
+DROP PROCEDURE IF EXISTS resumen_conexiones_usuarios;
+
+DELIMITER //
+
+CREATE PROCEDURE resumen_conexiones_usuarios()
+BEGIN
+    DECLARE v_id_usuario INT;
+    DECLARE v_usuario VARCHAR(50);
+    DECLARE v_conexiones_fallidas INT DEFAULT 0;
+    DECLARE v_conexiones_exitosas INT DEFAULT 0;
+    DECLARE fin INT DEFAULT 0;
+
+    DECLARE cur CURSOR FOR
+        SELECT id, usuario FROM usuarios_app;
+
+    DECLARE CONTINUE HANDLER FOR NOT FOUND SET fin = 1;
+
+    DROP TEMPORARY TABLE IF EXISTS temp_resumen_conexiones;
+    CREATE TEMPORARY TABLE temp_resumen_conexiones (
+        id_usuario INT,
+        usuario VARCHAR(50),
+        exitosas INT,
+        fallidas INT
+    );
+
+    OPEN cur;
+
+    bucle: LOOP
+        FETCH cur INTO v_id_usuario, v_usuario;
+
+        IF fin = 1 THEN
+            LEAVE bucle;
+        END IF;
+
+        SELECT COUNT(*) INTO v_conexiones_exitosas
+        FROM logs_conexiones
+        WHERE usuario_id = v_id_usuario AND exito = 1;
+
+        SELECT COUNT(*) INTO v_conexiones_fallidas
+        FROM logs_conexiones
+        WHERE usuario_id = v_id_usuario AND exito = 0;
+
+        INSERT INTO temp_resumen_conexiones (id_usuario, usuario, exitosas, fallidas)
+        VALUES (v_id_usuario, v_usuario, v_conexiones_exitosas, v_conexiones_fallidas);
+
+    END LOOP;
+
+    CLOSE cur;
+
+    SELECT * FROM temp_resumen_conexiones;
+END //
+
+DELIMITER ;
+
+
+-- ============================================================================
+-- EJERCICIO 2: Detección de usuarios a bloquear por 3 o más fallos
+-- (Patrón: Cursor filtrado con WHERE + condición IF + cambio de estado en memoria)
+-- ============================================================================
+
+DROP PROCEDURE IF EXISTS auditar_bloqueos;
+
+DELIMITER //
+
+CREATE PROCEDURE auditar_bloqueos()
+BEGIN
+    DECLARE v_id_usuario INT;
+    DECLARE v_usuario VARCHAR(50);
+    DECLARE v_estado VARCHAR(9) DEFAULT NULL;
+    DECLARE v_conexiones_fallidas INT DEFAULT 0;
+    DECLARE fin INT DEFAULT 0;
+
+    DECLARE cur CURSOR FOR
+        SELECT id, usuario, estado FROM usuarios_app WHERE estado = 'ACTIVO';
+
+    DECLARE CONTINUE HANDLER FOR NOT FOUND SET fin = 1;
+
+    DROP TEMPORARY TABLE IF EXISTS temp_resumen_estado;
+    CREATE TEMPORARY TABLE temp_resumen_estado (
+        id INT,
+        usuario VARCHAR(50),
+        estado VARCHAR(9)
+    );
+
+    OPEN cur;
+
+    bucle: LOOP
+        FETCH cur INTO v_id_usuario, v_usuario, v_estado;
+
+        IF fin = 1 THEN
+            LEAVE bucle;
+        END IF;
+
+        SELECT COUNT(*) INTO v_conexiones_fallidas
+        FROM logs_conexiones
+        WHERE usuario_id = v_id_usuario AND exito = 0;
+
+        IF v_conexiones_fallidas >= 3 THEN
+            SET v_estado = 'BLOQUEADO';
+        END IF;
+
+        INSERT INTO temp_resumen_estado (id, usuario, estado)
+        VALUES (v_id_usuario, v_usuario, v_estado);
+
+    END LOOP;
+
+    CLOSE cur;
+
+    SELECT * FROM temp_resumen_estado;
+END //
+
+DELIMITER ;
+
+
+-- ============================================================================
+-- EJERCICIO 3: Suma acumulada de días de conexión según el tipo de usuario
+-- (Patrón: Parámetro de entrada + JOIN en el cursor + variable acumuladora)
+-- ============================================================================
+
+DROP PROCEDURE IF EXISTS calcular_dias_totales_tipo;
+
+DELIMITER //
+
+CREATE PROCEDURE calcular_dias_totales_tipo(p_tipo VARCHAR(20))
+BEGIN
+    DECLARE v_dias INT DEFAULT 0;
+    DECLARE v_total_dias INT DEFAULT 0;
+    DECLARE fin INT DEFAULT 0;
+
+    DECLARE cur CURSOR FOR
+        SELECT l.dias_conexion
+        FROM logs_conexiones l
+        JOIN usuarios_app u ON l.usuario_id = u.id
+        WHERE u.tipo = p_tipo AND l.exito = 1;
+
+    DECLARE CONTINUE HANDLER FOR NOT FOUND SET fin = 1;
+
+    DROP TEMPORARY TABLE IF EXISTS temp_dias_tipo;
+    CREATE TEMPORARY TABLE temp_dias_tipo (
+        tipo_usuario VARCHAR(20),
+        dias_totales INT
+    );
+
+    OPEN cur;
+
+    bucle: LOOP
+        FETCH cur INTO v_dias;
+
+        IF fin = 1 THEN
+            LEAVE bucle;
+        END IF;
+
+        SET v_total_dias = v_total_dias + v_dias;
+
+    END LOOP;
+
+    CLOSE cur;
+
+    -- Guardamos el acumulado final una sola vez al terminar el bucle
+    INSERT INTO temp_dias_tipo (tipo_usuario, dias_totales)
+    VALUES (p_tipo, v_total_dias);
+
+    SELECT * FROM temp_dias_tipo;
+END //
+
+DELIMITER ;
+
+
+-- ============================================================================
+-- EJERCICIO 4: Registro de alertas para usuarios con más de 30 días inactivos
+-- (Patrón: Cálculo de fechas DATEDIFF + INSERT condicional solo si cumple regla)
+-- ============================================================================
+
+DROP PROCEDURE IF EXISTS detectar_usuarios_inactivos;
+
+DELIMITER //
+
+CREATE PROCEDURE detectar_usuarios_inactivos()
+BEGIN
+    DECLARE v_id_usuario INT;
+    DECLARE v_usuario VARCHAR(50);
+    DECLARE v_ultimo_login DATE;
+    DECLARE v_dias_inactivo INT DEFAULT 0;
+    DECLARE fin INT DEFAULT 0;
+
+    DECLARE cur CURSOR FOR
+        SELECT id, usuario, ultimo_login FROM usuarios_app;
+
+    DECLARE CONTINUE HANDLER FOR NOT FOUND SET fin = 1;
+
+    DROP TEMPORARY TABLE IF EXISTS alertas_inactividad;
+    CREATE TEMPORARY TABLE alertas_inactividad (
+        usuario_id INT,
+        nombre_usuario VARCHAR(50),
+        dias_inactivo INT
+    );
+
+    OPEN cur;
+
+    bucle: LOOP
+        FETCH cur INTO v_id_usuario, v_usuario, v_ultimo_login;
+
+        IF fin = 1 THEN
+            LEAVE bucle;
+        END IF;
+
+        SET v_dias_inactivo = DATEDIFF(CURDATE(), v_ultimo_login);
+
+        IF v_dias_inactivo > 30 THEN
+            INSERT INTO alertas_inactividad (usuario_id, nombre_usuario, dias_inactivo)
+            VALUES (v_id_usuario, v_usuario, v_dias_inactivo);
+        END IF;
+
+    END LOOP;
+
+    CLOSE cur;
+
+    SELECT * FROM alertas_inactividad;
+END //
+
+DELIMITER ;
