@@ -1,0 +1,185 @@
+-- ============================================================================
+-- PLANTILLA BASE DE FUNCIÓN ALMACENADA (MARIADB / MYSQL)
+-- ============================================================================
+
+DROP FUNCTION IF EXISTS nombre_funcion;
+
+DELIMITER //
+
+CREATE FUNCTION nombre_funcion(parametro TIPO_DATO)
+RETURNS TIPO_DATO
+[DETERMINISTIC | NOT DETERMINISTIC]
+[CONTAINS SQL | NO SQL | READS SQL DATA | MODIFIES SQL DATA]
+[SQL SECURITY DEFINER | SQL SECURITY INVOKER]
+BEGIN
+    DECLARE v_resultado TIPO_DATO DEFAULT valor_inicial;
+
+
+
+    RETURN v_resultado;
+END //
+
+-- Restaura el delimitador original
+DELIMITER ;
+
+
+-- ============================================================================
+-- EJERCICIO 1: Obtener el número de conexiones fallidas de un usuario
+-- (Patrón: Conteo filtrado con COUNT(*) + WHERE sobre una única tabla)
+-- ============================================================================
+
+DROP FUNCTION IF EXISTS conexiones_fallidas;
+
+DELIMITER //
+
+CREATE FUNCTION conexiones_fallidas(p_id_usuario INT)
+RETURNS INT
+NOT DETERMINISTIC
+READS SQL DATA
+SQL SECURITY DEFINER
+BEGIN
+    DECLARE v_conexiones_fallidas INT DEFAULT 0;
+
+    SELECT COUNT(*) INTO v_conexiones_fallidas
+    FROM logs_conexiones
+    WHERE exito = 0 AND p_id_usuario = usuario_id;
+
+    RETURN v_conexiones_fallidas;
+END //
+
+DELIMITER ;
+
+
+-- ============================================================================
+-- EJERCICIO 2: Obtener el nombre del usuario asociado a un registro de conexión
+-- (Patrón: Cruce de dos tablas mediante JOIN para devolver un texto VARCHAR)
+-- ============================================================================
+
+DROP FUNCTION IF EXISTS usuario_log;
+
+DELIMITER //
+
+CREATE FUNCTION usuario_log(p_id INT)
+RETURNS VARCHAR(50)
+NOT DETERMINISTIC
+READS SQL DATA
+SQL SECURITY DEFINER
+BEGIN
+    DECLARE v_usuario VARCHAR(50) DEFAULT NULL;
+
+    SELECT
+        u.usuario
+    INTO v_usuario FROM
+        usuarios_app u
+            JOIN
+        logs_conexiones l ON u.id = l.usuario_id
+    WHERE
+        l.id = p_id;
+
+    RETURN v_usuario;
+END //
+
+DELIMITER ;
+
+
+-- ============================================================================
+-- EJERCICIO 3: Obtener los días transcurridos desde el último inicio de sesión
+-- (Patrón: Cálculo de diferencia de fechas con DATEDIFF y CURDATE)
+-- ============================================================================
+
+DROP FUNCTION IF EXISTS dias_sin_conectar;
+
+DELIMITER //
+
+CREATE FUNCTION dias_sin_conectar(p_id INT)
+RETURNS INT
+NOT DETERMINISTIC
+READS SQL DATA
+SQL SECURITY DEFINER
+BEGIN
+    DECLARE v_dias INT DEFAULT 0;
+
+    SELECT
+        DATEDIFF(CURDATE(), ultimo_login)
+    INTO v_dias FROM
+        usuarios_app
+    WHERE
+        id = p_id;
+
+    RETURN v_dias;
+END //
+
+DELIMITER ;
+
+
+-- ============================================================================
+-- EJERCICIO 4: Clasificar el estado de actividad de un usuario según su último acceso
+-- (Patrón: Lógica condicional IF / ELSEIF / ELSE sin consultar tablas -> CONTAINS SQL)
+-- ============================================================================
+
+DROP FUNCTION IF EXISTS clasificar_actividad;
+
+DELIMITER //
+
+CREATE FUNCTION clasificar_actividad(p_ultimo_login DATE)
+RETURNS VARCHAR(20)
+NOT DETERMINISTIC
+CONTAINS SQL
+SQL SECURITY DEFINER
+BEGIN
+    DECLARE v_dias INT DEFAULT 0;
+    DECLARE v_estado VARCHAR(20) DEFAULT '';
+
+    SET v_dias = DATEDIFF(CURDATE(), p_ultimo_login);
+
+    IF v_dias < 7 THEN
+        SET v_estado = 'Activo';
+    ELSEIF v_dias < 30 THEN
+        SET v_estado = 'Inactivo leve';
+    ELSE
+        SET v_estado = 'Inactivo crítico';
+    END IF;
+
+    RETURN v_estado;
+END //
+
+DELIMITER ;
+
+
+-- ============================================================================
+-- EJERCICIO 5: Obtener el porcentaje de conexiones exitosas de un usuario
+-- (Patrón: Cálculo de porcentajes con DECIMAL y control de división por cero)
+-- ============================================================================
+
+DROP FUNCTION IF EXISTS porcentaje_exito;
+
+DELIMITER //
+
+CREATE FUNCTION porcentaje_exito(p_id_usuario INT)
+RETURNS DECIMAL(5,2)
+NOT DETERMINISTIC
+READS SQL DATA
+SQL SECURITY DEFINER
+BEGIN
+    DECLARE v_total INT DEFAULT 0;
+    DECLARE v_exitosas INT DEFAULT 0;
+    DECLARE v_porcentaje DECIMAL(5,2) DEFAULT 0.00;
+
+    -- Contamos el total de conexiones del usuario
+    SELECT COUNT(*) INTO v_total
+    FROM logs_conexiones
+    WHERE usuario_id = p_id_usuario;
+
+    -- Evitamos dividir entre 0 si el usuario aún no tiene logs
+    IF v_total > 0 THEN
+        SELECT COUNT(*) INTO v_exitosas
+        FROM logs_conexiones
+        WHERE usuario_id = p_id_usuario AND exito = 1;
+
+        SET v_porcentaje = (v_exitosas * 100.0) / v_total;
+    END IF;
+
+    RETURN v_porcentaje;
+END //
+
+DELIMITER ;
