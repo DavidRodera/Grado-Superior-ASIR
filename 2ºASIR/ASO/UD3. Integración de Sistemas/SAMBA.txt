@@ -1,0 +1,166 @@
+================================================================================
+GUÍA RÁPIDA DE DESPLIEGUE: LABORATORIO SAMBA EN DOCKER (SERVIDOR + UBUNTU + FEDORA)
+================================================================================
+
+--------------------------------------------------------------------------------
+PARTE 1: CREAR ESTRUCTURA DE CARPETAS PARA SAMBA
+--------------------------------------------------------------------------------
+mkdir -p ~/servidor-samba/{samba-server,samba-data,cliente-linux,cliente-fedora} && cd ~/servidor-samba
+docker compose down 2>/dev/null || true
+
+
+--------------------------------------------------------------------------------
+PARTE 2: CONFIGURACIÓN DEL SERVIDOR SAMBA (samba-server -> 172.21.0.2)
+--------------------------------------------------------------------------------
+cat << 'EOF' > ~/servidor-samba/samba-server/smb.conf
+[global]
+   workgroup = WORKGROUP
+   server string = Servidor Samba Docker
+   security = user
+   map to guest = Bad User
+
+[compartido]
+   path = /dockercompartir_samba
+   browsable = yes
+   writable = yes
+   guest ok = no
+   valid users = smbuser
+EOF
+
+cat << 'EOF' > ~/servidor-samba/samba-server/Dockerfile
+FROM ubuntu:latest
+
+RUN apt-get update && apt-get install -y \
+    samba \
+    iputils-ping
+
+RUN mkdir -p /dockercompartir_samba && \
+    useradd -M -s /sbin/nologin smbuser && \
+    (echo "1234"; echo "1234") | smbpasswd -a -s smbuser && \
+    chown -R smbuser:smbuser /dockercompartir_samba && \
+    chmod -R 775 /dockercompartir_samba
+
+COPY smb.conf /etc/samba/smb.conf
+
+CMD service smbd start && service nmbd start && sleep infinity
+EOF
+
+
+--------------------------------------------------------------------------------
+PARTE 3: CONFIGURACIÓN DEL CLIENTE UBUNTU (smb-linux -> 172.21.0.3 | rw)
+--------------------------------------------------------------------------------
+cat << 'EOF' > ~/servidor-samba/cliente-linux/Dockerfile
+FROM ubuntu:latest
+
+RUN apt-get update && apt-get install -y \
+    cifs-utils \
+    smbclient \
+    iputils-ping
+
+RUN mkdir -p /samba
+
+CMD until mount -t cifs //172.21.0.2/compartido /samba -o username=smbuser,password=1234,rw 2>/dev/null; do sleep 1; done; sleep infinity
+EOF
+
+
+--------------------------------------------------------------------------------
+PARTE 4: CONFIGURACIÓN DEL CLIENTE FEDORA (smb-fedora -> 172.21.0.4 | ro)
+--------------------------------------------------------------------------------
+cat << 'EOF' > ~/servidor-samba/cliente-fedora/Dockerfile
+FROM fedora:latest
+
+RUN dnf install -y \
+    cifs-utils \
+    samba-client \
+    iputils
+
+RUN mkdir -p /samba
+
+CMD until mount -t cifs //172.21.0.2/compartido /samba -o username=smbuser,password=1234,ro 2>/dev/null; do sleep 1; done; sleep infinity
+EOF
+
+
+--------------------------------------------------------------------------------
+PARTE 5: ARCHIVO DOCKER-COMPOSE.YML (RED 172.21.0.0/24)
+--------------------------------------------------------------------------------
+cat << 'EOF' > ~/servidor-samba/docker-compose.yml
+services:
+  samba-server:
+    build: ./samba-server
+    container_name: samba-server
+    volumes:
+      - ./samba-data:/dockercompartir_samba
+    networks:
+      lan_smb:
+        ipv4_address: 172.21.0.2
+
+  cliente-linux:
+    build: ./cliente-linux
+    container_name: smb-linux
+    privileged: true
+    depends_on:
+      - samba-server
+    networks:
+      lan_smb:
+        ipv4_address: 172.21.0.3
+
+  cliente-fedora:
+    build: ./cliente-fedora
+    container_name: smb-fedora
+    privileged: true
+    depends_on:
+      - samba-server
+    networks:
+      lan_smb:
+        ipv4_address: 172.21.0.4
+
+networks:
+  lan_smb:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.21.0.0/24
+EOF
+
+
+--------------------------------------------------------------------------------
+PARTE 6: VALIDAR, CONSTRUIR Y LEVANTAR CONTENEDORES
+--------------------------------------------------------------------------------
+cd ~/servidor-samba
+docker compose config
+docker compose up -d --build
+sleep 5
+docker ps
+
+
+--------------------------------------------------------------------------------
+PARTE 7: VERIFICACIÓN DE RECURSO, MONTAJE Y PERMISOS (RW / RO)
+--------------------------------------------------------------------------------
+# 1. Listar recursos compartidos desde el cliente usando smbclient
+docker exec -it smb-linux smbclient -L //172.21.0.2 -U smbuser%1234
+
+# 2. Comprobar que ambos clientes montan en /samba
+docker exec -it smb-linux df -h /samba
+docker exec -it smb-fedora df -h /samba
+
+# 3. Probar lectura desde el servidor hacia ambos clientes
+echo "Archivo desde servidor Samba" > ~/servidor-samba/samba-data/test_server.txt
+docker exec -it smb-linux cat /samba/test_server.txt
+docker exec -it smb-fedora cat /samba/test_server.txt
+
+# 4. Probar escritura en Ubuntu (debe funcionar)
+docker exec -it smb-linux sh -c 'echo "Escrito desde Ubuntu" > /samba/test_ubuntu.txt'
+cat ~/servidor-samba/samba-data/test_ubuntu.txt
+
+# 5. Probar escritura en Fedora (debe dar Permission denied / Read-only)
+docker exec -it smb-fedora sh -c 'echo "Intento Fedora" > /samba/test_fedora.txt'
+
+
+--------------------------------------------------------------------------------
+PARTE 8: COMANDOS DE EMERGENCIA / RECONSTRUCCIÓN LIMPIA
+--------------------------------------------------------------------------------
+# Recrear todo desde cero tras cambiar smb.conf o algún Dockerfile:
+docker compose down && docker compose up -d --build --force-recreate
+
+# Reiniciar servicios Samba manualmente dentro del servidor:
+docker exec -it samba-server sh -c 'service smbd restart && service nmbd restart'

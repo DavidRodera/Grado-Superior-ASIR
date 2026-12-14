@@ -1,0 +1,153 @@
+================================================================================
+GUÍA RÁPIDA DE DESPLIEGUE: LABORATORIO NFS EN DOCKER (SERVIDOR + UBUNTU + FEDORA)
+================================================================================
+
+--------------------------------------------------------------------------------
+PARTE 1: PREPARAR KERNEL DEL EQUIPO ANFITRIÓN Y ESTRUCTURA DE CARPETAS
+--------------------------------------------------------------------------------
+sudo modprobe nfs && sudo modprobe nfsd
+lsmod | grep nfsd
+
+mkdir -p ~/servidor/{nfs-server,nfs-data,cliente-linux,cliente-fedora} && cd ~/servidor
+docker compose down 2>/dev/null || true
+
+
+--------------------------------------------------------------------------------
+PARTE 2: CONFIGURACIÓN DEL SERVIDOR NFS (nfs-server -> 172.20.0.2)
+--------------------------------------------------------------------------------
+cat << 'EOF' > ~/servidor/nfs-server/Dockerfile
+FROM ubuntu:latest
+
+RUN apt-get update && apt-get install -y \
+    nfs-kernel-server \
+    rpcbind \
+    iputils-ping
+
+RUN mkdir -p /dockercompartir_server
+COPY exports /etc/exports
+
+CMD service rpcbind start && exportfs -ra && service nfs-kernel-server start && sleep infinity
+EOF
+
+cat << 'EOF' > ~/servidor/nfs-server/exports
+/dockercompartir_server 172.20.0.3(rw,sync,fsid=0,no_subtree_check,no_root_squash) 172.20.0.4(ro,sync,fsid=0,no_subtree_check)
+EOF
+
+
+--------------------------------------------------------------------------------
+PARTE 3: CONFIGURACIÓN DEL CLIENTE UBUNTU (nfs-linux -> 172.20.0.3 | rw)
+--------------------------------------------------------------------------------
+cat << 'EOF' > ~/servidor/cliente-linux/Dockerfile
+FROM ubuntu:latest
+
+RUN apt-get update && apt-get install -y \
+    nfs-common \
+    rpcbind \
+    iputils-ping
+
+RUN mkdir -p /nfs
+
+CMD until mount -t nfs4 172.20.0.2:/ /nfs 2>/dev/null; do sleep 1; done; sleep infinity
+EOF
+
+
+--------------------------------------------------------------------------------
+PARTE 4: CONFIGURACIÓN DEL CLIENTE FEDORA (nfs-fedora -> 172.20.0.4 | ro)
+--------------------------------------------------------------------------------
+cat << 'EOF' > ~/servidor/cliente-fedora/Dockerfile
+FROM fedora:latest
+
+RUN dnf install -y \
+    nfs-utils \
+    rpcbind \
+    iputils
+
+RUN mkdir -p /nfs
+
+CMD until mount -t nfs4 172.20.0.2:/ /nfs 2>/dev/null; do sleep 1; done; sleep infinity
+EOF
+
+
+--------------------------------------------------------------------------------
+PARTE 5: ARCHIVO DOCKER-COMPOSE.YML (RED 172.20.0.0/24)
+--------------------------------------------------------------------------------
+cat << 'EOF' > ~/servidor/docker-compose.yml
+services:
+  nfs-server:
+    build: ./nfs-server
+    container_name: nfs-server
+    privileged: true
+    volumes:
+      - ./nfs-data:/dockercompartir_server
+    networks:
+      lan:
+        ipv4_address: 172.20.0.2
+
+  cliente-linux:
+    build: ./cliente-linux
+    container_name: nfs-linux
+    privileged: true
+    depends_on:
+      - nfs-server
+    networks:
+      lan:
+        ipv4_address: 172.20.0.3
+
+  cliente-fedora:
+    build: ./cliente-fedora
+    container_name: nfs-fedora
+    privileged: true
+    depends_on:
+      - nfs-server
+    networks:
+      lan:
+        ipv4_address: 172.20.0.4
+
+networks:
+  lan:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24
+EOF
+
+
+--------------------------------------------------------------------------------
+PARTE 6: VALIDAR, CONSTRUIR Y LEVANTAR CONTENEDORES
+--------------------------------------------------------------------------------
+cd ~/servidor
+docker compose config
+docker compose up -d --build
+sleep 5
+docker ps
+
+
+--------------------------------------------------------------------------------
+PARTE 7: VERIFICACIÓN DE EXPORTACIONES, MONTAJE Y PERMISOS (RW / RO)
+--------------------------------------------------------------------------------
+# 1. Comprobar que el servidor exporta y los clientes montan en /nfs
+docker exec -it nfs-server exportfs -v
+docker exec -it nfs-linux df -h /nfs
+docker exec -it nfs-fedora df -h /nfs
+
+# 2. Probar lectura desde el servidor hacia ambos clientes
+echo "Archivo desde servidor" > ~/servidor/nfs-data/test_server.txt
+docker exec -it nfs-linux cat /nfs/test_server.txt
+docker exec -it nfs-fedora cat /nfs/test_server.txt
+
+# 3. Probar escritura en Ubuntu (debe funcionar)
+docker exec -it nfs-linux sh -c 'echo "Escrito desde Ubuntu" > /nfs/test_ubuntu.txt'
+cat ~/servidor/nfs-data/test_ubuntu.txt
+
+# 4. Probar escritura en Fedora (debe dar Read-only file system)
+docker exec -it nfs-fedora sh -c 'echo "Intento Fedora" > /nfs/test_fedora.txt'
+
+
+--------------------------------------------------------------------------------
+PARTE 8: COMANDOS DE EMERGENCIA / RECONSTRUCCIÓN LIMPIA
+--------------------------------------------------------------------------------
+# Si modificas algún Dockerfile o exports y quieres recrear todo desde cero:
+docker compose down && docker compose up -d --build --force-recreate
+
+# Si el servidor no exporta tras reiniciar el PC anfitrión:
+sudo modprobe nfs && sudo modprobe nfsd && docker exec -it nfs-server exportfs -ra
